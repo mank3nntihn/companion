@@ -16,6 +16,7 @@ import {
   KNIFFEL_UPPER, KNIFFEL_LOWER, KNIFFEL_FIELDS, kniffelState, kniffelOptions,
   QWIXX_ROWS, qwixxRow, qwixxState, qwixxClosed,
 } from './rules.js';
+import * as fx from './fx.js';
 
 db.registerTable('game_sessions', 'created_at');
 db.registerTable('game_entries', 'updated_at');
@@ -41,6 +42,10 @@ function entriesFor(s) {
 }
 
 const resultOf = (s) => result(s.game, entriesFor(s));
+
+// Zuletzt geändertes Feld bekommt eine kleine Animation
+let popKey = '';
+const popCls = (key) => (key === popKey ? ' pop' : '');
 
 // ---------------------------------------------------------------- Warteschlange
 
@@ -154,6 +159,9 @@ function onRemote(table) {
       if (table === 'game_sessions') applyOp({ t: 'd', id: old.id });
       else state.game_entries = state.game_entries.filter((x) => x.id !== old.id);
     } else if (row) {
+      if (table === 'game_sessions' && row.finished_at && !findSession(row.id)?.finished_at && currentSession()?.id === row.id) {
+        setTimeout(() => celebrateSession(findSession(row.id)), 50);
+      }
       if (table === 'game_sessions') upsertLocal(state.game_sessions, row, (x) => x.id === row.id);
       else upsertLocal(state.game_entries, row, (x) => x.session_id === row.session_id && x.player === row.player && x.field === row.field);
     }
@@ -226,7 +234,7 @@ function sessionCard(s) {
     ? `<span class="chip">${icon('trophy')}${esc(s.winner || '–')}</span>`
     : '<span class="chip warn">läuft</span>';
   return `
-    <a class="card g-card" href="#/games/${s.id}">
+    <a class="card g-card tilt" href="#/games/${s.id}">
       <div class="g-card-head">
         <span class="g-card-icon">${icon(g.icon)}</span>
         <span class="g-card-title">${esc(g.name)}<small>${esc(fmtDate(s.created_at))}, ${esc(fmtTime(s.created_at))}</small></span>
@@ -248,8 +256,8 @@ function renderPlay() {
     <h2 class="section-title">Neue Partie</h2>
     <div class="g-games">
       ${Object.entries(GAMES).map(([id, g]) => `
-        <button class="g-game" data-action="g-new" data-game="${id}">
-          <span class="g-game-icon">${icon(g.icon)}</span>
+        <button class="g-game tilt g-game-${id}" data-action="g-new" data-game="${id}">
+          ${fx.stageFor(id)}
           <span class="g-game-name">${esc(g.name)}<small>${esc(g.hint)}</small></span>
         </button>`).join('')}
     </div>
@@ -342,7 +350,16 @@ function renderSession(s) {
           <button class="btn" data-action="g-finish">Beenden</button></div>`
       : '';
 
+  const status = s.finished_at ? 'Beendet'
+    : g.kind === 'phase' ? (r.rounds ? `Runde ${r.rounds + 1}` : 'Erste Runde')
+      : g.kind === 'kniffel' ? `${Math.min(...r.states.map((x) => x.filled))} von 13 Feldern`
+        : 'Läuft';
   $('#view').innerHTML = `
+    <div class="g-hero">
+      ${fx.stageFor(s.game, 1.15)}
+      <div class="g-hero-text"><small>${esc(fmtDate(s.created_at))} · ${esc(fmtTime(s.created_at))}</small><b>${esc(status)}</b>
+        <span>${players.map((p) => esc(p)).join(' · ')}</span></div>
+    </div>
     ${banner}
     ${body}
     <div class="g-actions">
@@ -353,7 +370,8 @@ function renderSession(s) {
       <button class="btn btn-danger" data-action="g-delete">Löschen</button>
     </div>
     ${syncNote()}`;
-  $('#view').dataset.session = s.id;
+  fx.countUp($('#view'));
+  popKey = '';
 }
 
 // ---------------------------------------------------------------- Phase 10
@@ -376,7 +394,7 @@ function phaseSheet(s, e, r) {
         const st = r.states[i];
         return `
         <div class="g-ps${r.leaders.includes(i) && r.rounds ? ' lead' : ''}">
-          <div class="g-ps-head"><span>${esc(name)}</span><b>${st.points}<small> P.</small></b></div>
+          <div class="g-ps-head"><span>${esc(name)}</span><b>${fx.count(st.points, `${s.id}:p${i}`)}<small> P.</small></b></div>
           <div class="g-ps-phase">${st.finished ? 'Alle Phasen geschafft' : `Phase ${st.current}`}</div>
           <div class="g-ps-desc">${st.finished ? '' : esc(g.phases[st.current - 1])}</div>
           <div class="g-pips" aria-label="${st.done} von 10 Phasen">${Array.from({ length: 10 }, (_, k) => `<i class="${k < st.done ? 'on' : ''}"></i>`).join('')}</div>
@@ -388,7 +406,7 @@ function phaseSheet(s, e, r) {
       <table class="g-table g-rounds">
         <thead><tr><th>Rd.</th>${players.map((p) => `<th>${esc(p)}</th>`).join('')}</tr></thead>
         <tbody>${rows.join('')}</tbody>
-        <tfoot><tr><th>Σ</th>${r.totals.map((t) => `<td>${t}</td>`).join('')}</tr></tfoot>
+        <tfoot><tr><th>Σ</th>${r.totals.map((t, i) => `<td>${fx.count(t, `${s.id}:t${i}`)}</td>`).join('')}</tr></tfoot>
       </table>
     </div>
     <p class="page-intro">Tippt auf eine Runde, um sie zu ändern.</p>` : ''}
@@ -453,21 +471,21 @@ function kniffelSheet(s, e, r) {
   const cell = (i, f) => {
     const v = e[i][f.id];
     const txt = typeof v !== 'number' ? '<span class="g-empty">·</span>' : v === 0 && f.id !== 'extra' ? '<span class="g-x">✕</span>' : v;
-    return `<td><button class="g-cell${typeof v === 'number' ? ' set' : ''}" data-action="g-cell" data-i="${i}" data-field="${f.id}" aria-label="${esc(f.label)} ${esc(players[i])}">${txt}</button></td>`;
+    return `<td><button class="g-cell${typeof v === 'number' ? ' set' : ''}${popCls(`k:${i}:${f.id}`)}" data-action="g-cell" data-i="${i}" data-field="${f.id}" aria-label="${esc(f.label)} ${esc(players[i])}">${txt}</button></td>`;
   };
   const row = (f) => `<tr><th>${esc(f.label)}</th>${players.map((_, i) => cell(i, f)).join('')}</tr>`;
-  const sum = (label, fn, cls = '') => `<tr class="g-sum ${cls}"><th>${label}</th>${r.states.map((st) => `<td>${fn(st)}</td>`).join('')}</tr>`;
+  const sum = (label, fn, cls = '') => `<tr class="g-sum ${cls}"><th>${label}</th>${r.states.map((st, i) => `<td>${fn(st, i)}</td>`).join('')}</tr>`;
   return `
     <div class="g-table-wrap">
       <table class="g-table g-kniffel">
         <thead><tr><th></th>${players.map((p, i) => `<th class="${r.leaders.includes(i) && r.totals.some((t) => t) ? 'lead' : ''}">${esc(p)}</th>`).join('')}</tr></thead>
         <tbody>
           ${KNIFFEL_UPPER.map(row).join('')}
-          ${sum('Summe oben', (st) => st.upper)}
+          ${sum('Summe oben', (st, i) => fx.count(st.upper, `${s.id}:u${i}`))}
           ${sum('Bonus <small>ab 63</small>', (st) => (st.bonus ? '+35' : st.bonusReachable ? `<small>noch ${st.bonusMissing}</small>` : '<small>–</small>'))}
           ${KNIFFEL_LOWER.map(row).join('')}
           ${row({ id: 'extra', label: 'Extra-Kniffel' })}
-          ${sum('Gesamt', (st) => `<b>${st.total}</b>`, 'g-grand')}
+          ${sum('Gesamt', (st, i) => `<b>${fx.count(st.total, `${s.id}:g${i}`)}</b>`, 'g-grand')}
         </tbody>
       </table>
     </div>
@@ -504,6 +522,8 @@ function setKniffel(value) {
   const s = currentSession();
   if (!s) return;
   setEntry(s, +sheet.dataset.player, sheet.dataset.field, value === '' || value == null ? null : Number(value));
+  popKey = `k:${sheet.dataset.player}:${sheet.dataset.field}`;
+  fx.haptic(10);
   closeSheet();
   rerender();
 }
@@ -530,9 +550,9 @@ function qwixxSheet(s, e, r) {
       ${row.nums.map((n, k) => {
         const on = rs.x.includes(n);
         const skipped = !on && k < rs.last;
-        return `<button class="qx-cell${on ? ' on' : ''}${skipped ? ' skip' : ''}" data-action="g-qx" data-row="${row.id}" data-n="${n}" ${ro ? 'disabled' : ''} aria-label="${row.label} ${n}${on ? ' angekreuzt' : ''}">${n}</button>`;
+        return `<button class="qx-cell${on ? ' on' : ''}${skipped ? ' skip' : ''}${popCls(`q:${seat}:${row.id}:${n}`)}" data-action="g-qx" data-row="${row.id}" data-n="${n}" ${ro ? 'disabled' : ''} aria-label="${row.label} ${n}${on ? ' angekreuzt' : ''}">${n}</button>`;
       }).join('')}
-      <span class="qx-lock${rs.locked ? ' on' : ''}" aria-label="${rs.locked ? 'geschlossen' : 'Schloss'}">${icon('lock')}</span>
+      <span class="qx-lock${rs.locked ? ' on' : ''}${rs.locked && popKey === `q:${seat}:${row.id}:${row.nums[row.nums.length - 1]}` ? ' pop' : ''}" aria-label="${rs.locked ? 'geschlossen' : 'Schloss'}">${icon('lock')}</span>
     </div>`;
   }).join('');
 
@@ -540,7 +560,7 @@ function qwixxSheet(s, e, r) {
     <div class="g-seats">
       ${players.map((name, i) => `
         <button class="g-seat${i === seat ? ' on' : ''}" data-action="g-seat" data-i="${i}" aria-pressed="${i === seat}">
-          ${esc(name)}<b>${r.totals[i]}</b></button>`).join('')}
+          ${esc(name)}<b>${fx.count(r.totals[i], `${s.id}:s${i}`)}</b></button>`).join('')}
     </div>
     <div class="qx-sheet">
       ${rowsHtml}
@@ -550,9 +570,9 @@ function qwixxSheet(s, e, r) {
       </div>
     </div>
     <div class="qx-score">
-      ${QWIXX_ROWS.map((row, ri) => `<span class="qx-s qx-${row.id}"><b>${st.rows[ri].score}</b><small>${st.rows[ri].count}×</small></span>`).join('<i>+</i>')}
+      ${QWIXX_ROWS.map((row, ri) => `<span class="qx-s qx-${row.id}"><b>${fx.count(st.rows[ri].score, `${s.id}:${seat}:${row.id}`)}</b><small>${st.rows[ri].count}×</small></span>`).join('<i>+</i>')}
       <i>−</i><span class="qx-s qx-pen-s"><b>${st.pen * 5}</b><small>Fehl</small></span>
-      <i>=</i><span class="qx-s qx-total"><b>${st.total}</b><small>${esc(players[seat])}</small></span>
+      <i>=</i><span class="qx-s qx-total"><b>${fx.count(st.total, `${s.id}:qt${seat}`)}</b><small>${esc(players[seat])}</small></span>
     </div>
     <p class="page-intro">Von links nach rechts ankreuzen. Das letzte Kreuz einer Reihe lässt sich durch Antippen zurücknehmen. Die letzte Zahl (12 bzw. 2) geht erst ab 5 Kreuzen und schließt die Reihe.</p>`;
 }
@@ -583,6 +603,8 @@ function tapQwixx(rowId, n) {
     x.push(n);
   }
   setEntry(s, seat, rowId, x.length || l ? { x, l } : null);
+  popKey = x.includes(n) ? `q:${seat}:${rowId}:${n}` : '';
+  fx.haptic(l && k === lastK ? [20, 40, 30] : 10);
   rerender();
 }
 
@@ -620,9 +642,28 @@ function currentSession() {
 function finish(s) {
   const r = resultOf(s);
   const winner = r.leaders.map((i) => playersOf(s)[i]).join(' & ');
-  saveSession(s, { finished_at: new Date().toISOString(), winner });
-  toast(`${winner} gewinnt!`);
+  const saved = saveSession(s, { finished_at: new Date().toISOString(), winner });
   rerender();
+  celebrateSession(saved);
+}
+
+function celebrateSession(s) {
+  if (!s) return;
+  const g = GAMES[s.game];
+  const r = resultOf(s);
+  const players = playersOf(s);
+  const winners = r.leaders.map((i) => players[i]);
+  fx.celebrate({
+    title: winners.length > 1 ? `${winners.join(' & ')} gewinnen!` : `${winners[0] || ''} gewinnt!`,
+    gameName: g.name,
+    ranking: r.order.map((i) => ({
+      name: players[i],
+      score: r.totals[i],
+      win: r.leaders.includes(i),
+      sub: g.kind === 'phase' ? (r.states[i].finished ? 'alle Phasen' : `Phase ${r.states[i].current}`) : '',
+    })),
+    rematch: () => createSession(s.game, players),
+  });
 }
 
 document.addEventListener('submit', (e) => {
@@ -682,6 +723,7 @@ function handleAction(action, el) {
       const cur = Number(entriesFor(s)[seat].pen) || 0;
       const k = +el.dataset.k;
       setEntry(s, seat, 'pen', cur >= k ? k - 1 : k);
+      fx.haptic(cur >= k ? 8 : [30, 30, 30]);
       rerender();
       return true;
     }
