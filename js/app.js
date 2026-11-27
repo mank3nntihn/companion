@@ -3,7 +3,9 @@
 import { APP_NAME, BUILD } from './config.js';
 import * as db from './core/data.js';
 import { state } from './core/data.js';
-import { setRenderer, parseRoute, go } from './core/router.js';
+import {
+  setRenderer, parseRoute, go, back, setNavConfig, initHistory, trackDialog,
+} from './core/router.js';
 import {
   $, $$, esc, icon, toast, canWrite, errText, copyText,
   sheet, openSheet, closeSheet, withBusy, factsHtml,
@@ -15,6 +17,9 @@ import {
 
 applyTheme();
 import { extractUrl } from './modules/travel/links.js';
+
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+if (isStandalone()) document.documentElement.classList.add('standalone');
 
 let current = null; // aktives Modul oder null (Übersicht)
 let currentSub = '';
@@ -61,7 +66,30 @@ function syncLine() {
 
 // ================================================================ Router
 
-function render() {
+/** Ebene einer Route für den Verlauf: 0 Übersicht, 1 Modul-Tab, 2 Unterseite */
+function routeDepth(hash) {
+  const { module, sub } = parseRoute(hash);
+  if (!module) return 0;
+  if (module === 'settings') return 1;
+  const m = findModule(module);
+  if (!m) return 0;
+  if (!sub || !m.tabs?.length || m.tabs.some((t) => t.id === sub)) return 1;
+  return 2;
+}
+
+setNavConfig({ depth: routeDepth, overlay: (h) => parseRoute(h).module === 'settings' });
+
+/** Kurze Übergänge wie in einer App, nur bei echten Seitenwechseln */
+function animateView(dir) {
+  const v = $('#view');
+  v.classList.remove('nav-forward', 'nav-back', 'nav-tab');
+  if (!dir || dir === 'pop' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  void v.offsetWidth; // Animation neu starten
+  v.classList.add(`nav-${dir}`);
+}
+
+function render({ dir } = {}) {
+  animateView(dir);
   const { module, sub } = parseRoute();
   const m = findModule(module);
   current = m || null;
@@ -214,7 +242,7 @@ async function renderSettings() {
         ['App-Version', BUILD === 'dev' ? 'lokal' : BUILD],
       ])}
       <button class="btn btn-block home-update" data-action="update-app">${icon('refresh')}App und Daten aktualisieren</button>
-      <p class="page-intro">Tipp: Im Browser-Menü „Zum Home-Bildschirm“ wählen, dann startet ${esc(APP_NAME)} wie eine App und funktioniert offline.</p>
+      ${isStandalone() ? '' : `<p class="page-intro">Tipp: Im Browser-Menü „Zum Home-Bildschirm“ wählen, dann startet ${esc(APP_NAME)} wie eine App und funktioniert offline.</p>`}
     </section>`;
 }
 
@@ -245,7 +273,7 @@ async function openMenu() {
       ${!db.isDemo && user ? '<button class="btn btn-ghost" data-action="change-password">Passwort ändern</button>' : ''}
       ${!db.isDemo && user ? '<button class="btn btn-danger" data-action="sign-out">Abmelden</button>' : ''}
     </div>
-    <p class="sync-line">Tipp: Im Browser-Menü „Zum Home-Bildschirm“ wählen, dann startet ${esc(APP_NAME)} wie eine App und funktioniert offline.</p>`);
+    ${isStandalone() ? '' : `<p class="sync-line">Tipp: Im Browser-Menü „Zum Home-Bildschirm“ wählen, dann startet ${esc(APP_NAME)} wie eine App und funktioniert offline.</p>`}`);
 }
 
 // ================================================================ Sync
@@ -399,14 +427,44 @@ document.addEventListener('submit', async (e) => {
 });
 
 $('#add-btn').addEventListener('click', () => current?.onAdd?.(currentSub));
-$('#back-btn').addEventListener('click', () => {
-  // Von einer Menü-Seite zurück ins Modul, sonst zur Startseite
-  const onTab = !current?.tabs?.length || current.tabs.some((t) => t.id === currentSub);
-  go(onTab ? '#/' : `#/${current.id}`);
-});
+// Zurück-Pfeil verhält sich wie der Zurück-Swipe: eine Ebene hoch
+$('#back-btn').addEventListener('click', () => back());
 $('#drawer-btn').addEventListener('click', openDrawer);
 $('#menu-btn').addEventListener('click', () => go('#/settings'));
-window.addEventListener('hashchange', () => { if (drawer.open) drawer.close(); render(); });
+// Interne Links laufen über den Router, damit der Verlauf app-artig bleibt
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || a.target) return;
+  e.preventDefault();
+  go(a.getAttribute('href'));
+}, true);
+
+// Falls doch mal jemand die Adresse direkt ändert
+window.addEventListener('hashchange', () => {
+  if (history.state?.nav?.at(-1) !== (location.hash || '#/')) { initHistory(); render(); }
+});
+
+['#sheet', '#viewer', '#drawer'].forEach((sel) => trackDialog($(sel)));
+
+// Kein Zoomen per Zwei-Finger-Geste (Safari), damit sich nichts wie eine Website verschiebt
+['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+
+// Tickets im Vollbild: Tippen aufs Bild vergrößert bzw. passt es wieder ein
+document.addEventListener('click', (e) => {
+  const img = e.target.closest('.viewer-page img');
+  if (!img) return;
+  const frame = img.closest('.frame');
+  const zoom = !frame.classList.contains('zoomed');
+  frame.classList.toggle('zoomed', zoom);
+  if (zoom) {
+    const r = img.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) * ((e.clientX - r.left) / r.width);
+      frame.scrollTop = (frame.scrollHeight - frame.clientHeight) * ((e.clientY - r.top) / r.height);
+    });
+  }
+});
 
 function updateNet() { $('#net-status').hidden = navigator.onLine || db.isDemo; }
 window.addEventListener('online', () => { updateNet(); sync(); });
@@ -448,6 +506,7 @@ function showApp(name) {
   $('#app').hidden = false;
   $('#menu-btn').textContent = (name || APP_NAME).slice(0, 1).toUpperCase();
   updateNet();
+  initHistory();
   render();
 }
 
@@ -455,7 +514,7 @@ function handleShare() {
   const p = new URLSearchParams(location.search);
   const raw = p.get('share_url') || extractUrl(p.get('share_text')) || extractUrl(p.get('share_title'));
   if (!raw) return;
-  history.replaceState(null, '', location.pathname + (db.isDemo ? '?demo' : '') + location.hash);
+  history.replaceState(history.state, '', location.pathname + (db.isDemo ? '?demo' : '') + location.hash);
   for (const m of modules) if (m.handleShare?.(raw)) return;
 }
 

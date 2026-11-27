@@ -43,7 +43,14 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--sand);
+  /* Kein Doppeltipp-Zoom, keine 300-ms-Verzögerung */
+  touch-action: manipulation;
+  /* Kein Gummiband-Effekt und kein Ziehen-zum-Neuladen am Seitenrand */
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
   background: var(--sand);
@@ -51,7 +58,33 @@ body {
   font: 16px/1.45 var(--body);
   -webkit-tap-highlight-color: transparent;
   min-height: 100dvh;
+  overscroll-behavior: none;
+  /* Wie in einer App: Text nicht versehentlich markieren, kein Link-Vorschau-Popup */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
+/* Was man kopieren können soll, bleibt markierbar */
+input, textarea, select, [contenteditable], .fact dd, .selectable, .viewer-msg, code {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img { -webkit-user-drag: none; }
+* { touch-action: manipulation; }
+
+/* Seitenwechsel */
+@keyframes nav-forward { from { opacity: 0; transform: translateX(18px); } }
+@keyframes nav-back { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes nav-tab { from { opacity: 0; } }
+#view.nav-forward { animation: nav-forward .22s cubic-bezier(.2, .8, .2, 1); }
+#view.nav-back { animation: nav-back .22s cubic-bezier(.2, .8, .2, 1); }
+#view.nav-tab { animation: nav-tab .16s ease-out; }
+
+/* Buttons und Kacheln reagieren sofort beim Antippen */
+.btn, .icon-btn, .tabbar a, .tile, .card { transition: transform .12s ease, background-color .12s ease, opacity .12s ease; }
+.btn:active, .icon-btn:active { transform: scale(.97); }
+.tabbar a:active { opacity: .6; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--lagoon-ink); }
@@ -413,6 +446,9 @@ fieldset.group legend { padding: 0; margin: 8px 0 10px; font: 700 1rem var(--dis
   display: flex; align-items: center; justify-content: center;
 }
 .viewer-page img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.viewer-page img { cursor: zoom-in; }
+.viewer-page .frame.zoomed { display: block; }
+.viewer-page .frame.zoomed img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
 .viewer-page iframe { width: 100%; height: 100%; border: 0; background: #fff; }
 .viewer-page .cap { display: flex; align-items: center; gap: 8px; padding: 10px 4px 0; font-size: .85rem; color: rgba(255,255,255,.8); }
 .viewer-page .cap span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
