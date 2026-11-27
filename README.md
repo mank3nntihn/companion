@@ -24,6 +24,15 @@ Eigenständige App (eigenes Repo `maschenbuch`, eigenes Supabase-Projekt, Freund
 - **Offline**: Daten und alle Dateien werden auf dem Handy gespeichert, sobald die App einmal online war. Bearbeiten geht nur mit Internet.
 - **Teilen** (Android): In der Booking/Agoda-App „Teilen“ → „Hafen“ legt direkt eine neue Unterkunft an.
 
+### Spiele
+Spielezettel für **Phase 10**, **Phase 10 Flip**, **Kniffel** und **Qwixx**.
+- **Live auf beiden Handys**: Jede Eintragung erscheint sofort beim anderen (Supabase Realtime). Jedes Feld wird einzeln gespeichert, deshalb könnt ihr gleichzeitig eintragen, ohne euch zu überschreiben.
+- **Offline**: Einträge landen sofort auf dem Handy und werden übertragen, sobald wieder Internet da ist. Unten auf der Seite steht, wie viele noch warten.
+- **Phase 10 / Flip**: Runde eintragen mit „Phase geschafft“ und Restpunkten (Schnellknöpfe für die Kartenwerte, „Raus (0)“). Jeder sieht seine aktuelle Phase mit Beschreibung. Gewinner: zuerst alle 10 Phasen, dann die wenigsten Punkte.
+- **Kniffel**: Feld antippen, Wert wählen oder streichen. Bonus ab 63 automatisch, Extra-Kniffel optional.
+- **Qwixx**: Zettel pro Spieler zum Ankreuzen, Regeln (links nach rechts, letzte Zahl ab 5 Kreuzen, geschlossene Reihen, Fehlwürfe) sind eingebaut.
+- **Statistik**: Siege gesamt und pro Spiel, Rekorde.
+
 Vorschau ohne Datenbank: `…/companion/?demo`
 
 ## Einrichtung
@@ -52,6 +61,7 @@ Reines HTML/CSS/JavaScript ohne Build-Schritt.
 | `js/core/` | Gemeinsames: Daten und Offline-Cache, Router, UI-Bausteine, Zeitzonen, Designs (`theme.js`) |
 | `js/modules/index.js` | Liste aller Module |
 | `js/modules/travel/` | Modul Travel Buddy (`index.js` Tickets/Unterkünfte/Route, `extras.js` Menü-Seiten) |
+| `js/modules/games/` | Modul Spiele (`rules.js` Regeln und Wertung, `index.js` Zettel, Offline-Warteschlange, Live-Sync) |
 | `sw.js` | Service Worker (Offline) |
 | `supabase/migrations/` | Datenbank-Schema |
 

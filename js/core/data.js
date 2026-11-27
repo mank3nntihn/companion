@@ -57,6 +57,17 @@ export function loadCache() {
   return !!state.fetchedAt || isDemo;
 }
 
+/** Cache nach eigenen Änderungen speichern (z. B. Offline-Einträge eines Moduls) */
+export function persist() { saveCache(); }
+
+// Module können sich vor/nach dem Laden einklinken (z. B. Offline-Warteschlange)
+const beforeRefresh = [];
+const afterRefresh = [];
+export function onRefresh({ before, after } = {}) {
+  if (before) beforeRefresh.push(before);
+  if (after) afterRefresh.push(after);
+}
+
 function saveCache() {
   const out = { fetchedAt: state.fetchedAt };
   for (const t of Object.keys(tables)) out[t] = state[t];
@@ -107,13 +118,25 @@ export async function checkMembership(email) {
 
 // ---------------------------------------------------------------- Laden
 
+// Supabase liefert höchstens 1000 Zeilen pro Abfrage, daher seitenweise laden
+async function fetchAll(t) {
+  const size = 1000;
+  const out = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await sb.from(t).select('*').order(tables[t]).order('id').range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < size) return out;
+  }
+}
+
 export async function refresh() {
   if (isDemo) { saveCache(); return; }
+  for (const fn of beforeRefresh) { try { await fn(); } catch (e) { console.warn(e); } }
   const names = Object.keys(tables);
-  const results = await Promise.all(names.map((t) => sb.from(t).select('*').order(tables[t])));
-  const failed = results.find((r) => r.error);
-  if (failed) throw failed.error;
-  names.forEach((t, i) => { state[t] = results[i].data; });
+  const results = await Promise.all(names.map(fetchAll));
+  names.forEach((t, i) => { state[t] = results[i]; });
+  for (const fn of afterRefresh) { try { fn(); } catch (e) { console.warn(e); } }
   state.fetchedAt = new Date().toISOString();
   saveCache();
 }

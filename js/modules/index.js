@@ -19,6 +19,7 @@
 // Startseite: { id, name, description, icon, href }
 
 import travel from './travel/index.js';
+import games from './games/index.js';
 
 const maschenbuch = {
   id: 'maschenbuch',
@@ -28,7 +29,7 @@ const maschenbuch = {
   href: 'https://mank3nntihn.github.io/maschenbuch/',
 };
 
-export const modules = [travel, maschenbuch];
+export const modules = [travel, games, maschenbuch];
 
 /** Nur Module, die in Companion selbst laufen (keine Links) */
 export const findModule = (id) => modules.find((m) => m.id === id && m.render);
