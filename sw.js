@@ -25,6 +25,8 @@ const SHELL = [
   './js/modules/games/index.js',
   './js/modules/games/rules.js',
   './js/modules/games/fx.js',
+  './js/modules/histamin/index.js',
+  './js/modules/histamin/foods.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
