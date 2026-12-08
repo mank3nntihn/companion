@@ -33,6 +33,11 @@ Spielezettel für **Phase 10**, **Phase 10 Flip**, **Kniffel** und **Qwixx**.
 - **Qwixx**: Zettel pro Spieler zum Ankreuzen, Regeln (links nach rechts, letzte Zahl ab 5 Kreuzen, geschlossene Reihen, Fehlwürfe) sind eingebaut.
 - **Statistik**: Siege gesamt und pro Spiel, Rekorde.
 
+### Histamin
+- **Prüfen**: Lebensmittel oder ganzes Gericht eingeben („Pad Thai ohne Fischsauce“, „Reis, Hähnchen, Gurke“). Zeigt Verträglichkeit (gut / Vorsicht / eher meiden / meiden), Histamingehalt, die Auslöser und bei Gerichten einen Bestell-Tipp. Rund 200 Lebensmittel und 40 typische Gerichte aus Thailand, Bali und Alltag, angelehnt an die SIGHI-Liste. Läuft komplett offline (`js/modules/histamin/foods.js`).
+- **Tagebuch**: Mahlzeiten mit Uhrzeit, Für-wen, Zutaten, optionalem Foto (wird verkleinert) und später nachgetragener Reaktion. „Auffällig bei Beschwerden“ zeigt, welche Zutaten oft bei Reaktionen dabei waren.
+- Tabelle `meals`, Fotos in `documents.meal_id` (`0007_histamine.sql`).
+
 Vorschau ohne Datenbank: `…/companion/?demo`
 
 ## Einrichtung

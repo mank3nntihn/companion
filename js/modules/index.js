@@ -20,6 +20,7 @@
 
 import travel from './travel/index.js';
 import games from './games/index.js';
+import histamin from './histamin/index.js';
 
 const maschenbuch = {
   id: 'maschenbuch',
@@ -29,7 +30,7 @@ const maschenbuch = {
   href: 'https://mank3nntihn.github.io/maschenbuch/',
 };
 
-export const modules = [travel, games, maschenbuch];
+export const modules = [travel, games, histamin, maschenbuch];
 
 /** Nur Module, die in Companion selbst laufen (keine Links) */
 export const findModule = (id) => modules.find((m) => m.id === id && m.render);

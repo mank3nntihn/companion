@@ -1114,3 +1114,104 @@ button.r-card:active { transform: scale(.995); }
   .d3 { transform: rotateX(-24deg) rotateY(30deg); }
   .g-party.show .g-podium li { animation: none; opacity: 1; transform: none; }
 }
+
+/* ------------------------------------------------------------ Histamin */
+
+.hi-t-ok { --tone: #2F9E5E; }
+.hi-t-mid { --tone: #D29A12; }
+.hi-t-high { --tone: #E0702E; }
+.hi-t-bad { --tone: #D9443A; }
+.hi-t-none { --tone: var(--line); }
+
+.hi-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--tone); }
+.hi-chip {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px;
+  font-size: .72rem; font-weight: 700; white-space: nowrap;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: color-mix(in srgb, var(--tone) 70%, var(--ink));
+}
+.hi-react { --tone: var(--muted); }
+.hi-react.hi-r0 { --tone: #2F9E5E; }
+.hi-react.hi-r1 { --tone: #D29A12; }
+.hi-react.hi-r2 { --tone: #E0702E; }
+.hi-react.hi-r3 { --tone: #D9443A; }
+
+.hi-search { display: flex; gap: 8px; margin: 4px 0 10px; }
+.hi-search .input { flex: 1; min-width: 0; }
+.hi-search .btn { flex: none; }
+.hi-toggle { display: flex; align-items: center; gap: 10px; margin: 0 2px 14px; font-size: .9rem; color: var(--ink-2); }
+.hi-toggle input { width: 20px; height: 20px; accent-color: var(--lagoon); margin: 0; }
+
+.hi-sugg, .hi-list { list-style: none; margin: 0 0 14px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.hi-sugg li + li, .hi-list li + li { border-top: 1px solid var(--line); }
+.hi-sugg button, .hi-list button, .hi-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px;
+  border: 0; background: transparent; color: inherit; text-align: left; font: inherit;
+}
+.hi-sugg button > span:not(.hi-dot):not(.hi-chip), .hi-list button > span:not(.hi-dot):not(.hi-chip), .hi-row > span:not(.hi-dot) {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; line-height: 1.25;
+}
+.hi-sugg small, .hi-list small { font-weight: 500; font-size: .8rem; color: var(--muted); }
+
+.hi-dishes { display: flex; flex-wrap: wrap; gap: 8px; }
+.hi-dish {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 13px;
+  border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink);
+  font: 600 .9rem var(--body);
+}
+.hi-browse { margin-top: 26px; }
+.hi-browse summary { font: 700 1.05rem/1.2 var(--display); cursor: pointer; padding: 6px 2px; }
+
+.hi-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 22px 2px 8px; font-size: .8rem; color: var(--ink-2); }
+.hi-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hi-legend p { flex-basis: 100%; margin: 4px 0 0; color: var(--muted); }
+
+.hi-verdict {
+  margin: 0 0 14px; padding: 16px 16px 14px; border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--tone) 13%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.hi-verdict.hi-compact { padding: 12px 14px; border-radius: var(--r-md); }
+.hi-v-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hi-v-badge { padding: 4px 11px; border-radius: 99px; background: var(--tone); color: #fff; font-weight: 800; font-size: .86rem; }
+.hi-v-content { font-size: .86rem; color: var(--ink-2); }
+.hi-v-title { margin: 12px 0 4px; font: 800 1.45rem/1.15 var(--display); overflow-wrap: anywhere; }
+.hi-v-advice { margin: 0; color: var(--ink-2); }
+.hi-v-why { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: color-mix(in srgb, var(--tone) 60%, var(--ink)); }
+.hi-note { margin: -4px 2px 14px; font-size: .9rem; color: var(--ink-2); }
+.hi-tip {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px;
+  border-radius: var(--r-md); background: color-mix(in srgb, var(--sun) 22%, var(--card)); font-size: .9rem;
+}
+.hi-tip svg { flex: none; font-size: 1.15rem; margin-top: 1px; }
+.hi-tip span { display: flex; flex-direction: column; gap: 2px; }
+.hi-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
+
+.hi-meal { display: flex; align-items: center; gap: 12px; }
+.hi-m-thumb {
+  flex: none; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ink) 6%, var(--card)); color: var(--muted); font-size: 1.3rem;
+}
+.hi-m-thumb .hi-dot { width: 16px; height: 16px; }
+.hi-m-thumb img, .hi-photo img { width: 100%; height: 100%; object-fit: cover; }
+.hi-m-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hi-m-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+
+.hi-patterns summary { list-style: none; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.hi-patterns summary::-webkit-details-marker { display: none; }
+.hi-patterns summary small { color: var(--muted); font-size: .84rem; }
+.hi-patterns .hi-list { margin-top: 12px; }
+.hi-patterns .page-intro { margin-bottom: 0; }
+
+.hi-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.hi-photo {
+  position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden;
+  display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 6%, var(--card)); color: var(--muted); font-size: 1.6rem;
+}
+.hi-upload { width: 100%; cursor: pointer; }
+.hi-live { display: flex; align-items: center; gap: 8px; min-height: 0; margin: -6px 2px 12px; font-size: .88rem; color: var(--ink-2); }
+.hi-live:empty { display: none; }
+.hi-seg label { min-height: 44px; padding: 6px 4px; font-size: .84rem; }
+.hi-react-seg button { font-size: .8rem; padding: 0 2px; }
+.field + .hi-seg { margin-top: -8px; }
+.hi-seg label { justify-content: center; text-align: center; }
