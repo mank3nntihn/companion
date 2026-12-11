@@ -107,40 +107,7 @@ export function countUp(root) {
 
 export const count = (value, key, from) => `<span data-count="${value}"${key ? ` data-key="${esc(key)}"` : ''}${from != null ? ` data-from="${from}"` : ''}>${value}</span>`;
 
-// ================================================================ Neigen beim Antippen
-
-let tilted = null;
-function tiltTo(el, e) {
-  const r = el.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width - 0.5;
-  const y = (e.clientY - r.top) / r.height - 0.5;
-  el.style.setProperty('--ry', `${(x * 14).toFixed(1)}deg`);
-  el.style.setProperty('--rx', `${(-y * 14).toFixed(1)}deg`);
-  el.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(0)}%`);
-  el.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(0)}%`);
-}
-function untilt() {
-  if (!tilted) return;
-  tilted.classList.remove('is-tilt');
-  tilted.style.removeProperty('--rx');
-  tilted.style.removeProperty('--ry');
-  tilted = null;
-}
-document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('.tilt');
-  if (!el || reduced()) return;
-  tilted = el;
-  el.classList.add('is-tilt');
-  tiltTo(el, e);
-}, { passive: true });
-document.addEventListener('pointermove', (e) => {
-  if (tilted) tiltTo(tilted, e);
-  else if (e.pointerType === 'mouse') {
-    const el = e.target.closest('.tilt');
-    if (el && !reduced()) tiltTo(el, e);
-  }
-}, { passive: true });
-['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => document.addEventListener(t, untilt, { passive: true }));
+// Neigen beim Antippen (.tilt) steckt jetzt in core/motion.js und gilt für die ganze App.
 
 // ================================================================ Sieger-Show
 

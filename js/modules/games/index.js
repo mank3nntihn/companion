@@ -43,6 +43,13 @@ function entriesFor(s) {
 
 const resultOf = (s) => result(s.game, entriesFor(s));
 
+/** Wer in Runde n anfängt (Index), reihum ab dem Startspieler von Runde 1 */
+function starterFor(s, n) {
+  const len = playersOf(s).length;
+  if (s.starter == null || !len) return null;
+  return (((s.starter + n - 1) % len) + len) % len;
+}
+
 // Zuletzt geändertes Feld bekommt eine kleine Animation
 let popKey = '';
 const popCls = (key) => (key === popKey ? ' pop' : '');
@@ -334,7 +341,8 @@ function renderSession(s) {
   const r = result(s.game, e);
   const players = playersOf(s);
   const add = $('#add-btn');
-  add.hidden = g.kind !== 'phase' || !!s.finished_at;
+  // Phase 10 hat einen großen "Runde eintragen"-Button, Kniffel und Qwixx brauchen keinen
+  add.hidden = true;
   add.setAttribute('aria-label', 'Runde eintragen');
 
   let body = '';
@@ -354,12 +362,22 @@ function renderSession(s) {
     : g.kind === 'phase' ? (r.rounds ? `Runde ${r.rounds + 1}` : 'Erste Runde')
       : g.kind === 'kniffel' ? `${Math.min(...r.states.map((x) => x.filled))} von 13 Feldern`
         : 'Läuft';
+  let turn = '';
+  if (g.kind === 'phase' && !s.finished_at) {
+    const st = starterFor(s, r.rounds + 1);
+    turn = st == null
+      ? `<button class="g-turn g-turn-unset" data-action="g-starter">${icon('dice')}Wer fängt an? Festlegen</button>`
+      : `<button class="g-turn" data-action="g-starter" aria-label="Startspieler ändern">
+          <span class="g-turn-play">${icon('play')}</span><span><small>Runde ${r.rounds + 1} beginnt</small><b>${esc(players[st])}</b></span>
+          <span class="g-turn-edit">ändern</span></button>`;
+  }
   $('#view').innerHTML = `
     <div class="g-hero">
       ${fx.stageFor(s.game, 1.15)}
       <div class="g-hero-text"><small>${esc(fmtDate(s.created_at))} · ${esc(fmtTime(s.created_at))}</small><b>${esc(status)}</b>
         <span>${players.map((p) => esc(p)).join(' · ')}</span></div>
     </div>
+    ${turn}
     ${banner}
     ${body}
     <div class="g-actions">
@@ -384,8 +402,10 @@ function phaseSheet(s, e, r) {
     rows.push(`<tr data-action="g-round" data-round="${n}"><th>${n}</th>${players.map((_, i) => {
       const pr = r.states[i].perRound[n - 1];
       const v = pr.value;
-      if (!v) return '<td class="empty-cell">·</td>';
-      return `<td><b>${Number(v.p) || 0}</b><small class="${v.d ? 'ok' : ''}">${v.d ? icon('check') : ''}Ph. ${pr.phase}</small></td>`;
+      const first = starterFor(s, n) === i;
+      const mark = first ? `<i class="g-startmark" title="hat angefangen">${icon('play')}</i>` : '';
+      if (!v) return `<td class="empty-cell${first ? ' g-started' : ''}">${mark}·</td>`;
+      return `<td${first ? ' class="g-started"' : ''}>${mark}<b>${Number(v.p) || 0}</b><small class="${v.d ? 'ok' : ''}">${v.d ? icon('check') : ''}Ph. ${pr.phase}</small></td>`;
     }).join('')}</tr>`);
   }
   return `
@@ -393,8 +413,8 @@ function phaseSheet(s, e, r) {
       ${players.map((name, i) => {
         const st = r.states[i];
         return `
-        <div class="g-ps${r.leaders.includes(i) && r.rounds ? ' lead' : ''}">
-          <div class="g-ps-head"><span>${esc(name)}</span><b>${fx.count(st.points, `${s.id}:p${i}`)}<small> P.</small></b></div>
+        <div class="g-ps${r.leaders.includes(i) && r.rounds ? ' lead' : ''}${!s.finished_at && starterFor(s, r.rounds + 1) === i ? ' starts' : ''}">
+          <div class="g-ps-head"><span>${esc(name)}${!s.finished_at && starterFor(s, r.rounds + 1) === i ? `<em class="g-starts">${icon('play')}beginnt</em>` : ''}</span><b>${fx.count(st.points, `${s.id}:p${i}`)}<small> P.</small></b></div>
           <div class="g-ps-phase">${st.finished ? 'Alle Phasen geschafft' : `Phase ${st.current}`}</div>
           <div class="g-ps-desc">${st.finished ? '' : esc(g.phases[st.current - 1])}</div>
           <div class="g-pips" aria-label="${st.done} von 10 Phasen">${Array.from({ length: 10 }, (_, k) => `<i class="${k < st.done ? 'on' : ''}"></i>`).join('')}</div>
@@ -411,6 +431,7 @@ function phaseSheet(s, e, r) {
     </div>
     <p class="page-intro">Tippt auf eine Runde, um sie zu ändern.</p>` : ''}
     ${s.finished_at ? '' : `<button class="btn btn-block" data-action="g-round" data-round="${r.rounds + 1}">${icon('plus')}Runde ${r.rounds + 1} eintragen</button>`}
+    ${r.rounds && s.starter != null ? `<p class="page-intro">${icon('play')} markiert, wer in der Runde angefangen hat.</p>` : ''}
     <details class="past g-ref"><summary>Phasen & Kartenwerte</summary>
       <ol class="plain-list">${g.phases.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
       <p class="page-intro">Restkarten: ${esc(g.cardPoints)}</p>
@@ -431,7 +452,7 @@ function openRoundSheet(s, n) {
         const phase = pr?.phase || st.current;
         return `
         <fieldset class="group g-round-player">
-          <legend>${esc(name)} <small>Phase ${phase}: ${esc(g.phases[phase - 1])}</small></legend>
+          <legend>${esc(name)}${starterFor(s, n) === i ? ` <em class="g-starts">${icon('play')}hat angefangen</em>` : ''} <small>Phase ${phase}: ${esc(g.phases[phase - 1])}</small></legend>
           <label class="check"><input type="checkbox" name="d${i}" ${v?.d ? 'checked' : ''}>Phase ${phase} geschafft</label>
           <div class="g-pts">
             <input class="input" name="p${i}" type="number" inputmode="numeric" min="0" step="5" placeholder="Punkte" value="${v ? Number(v.p) || 0 : ''}" aria-label="Punkte ${esc(name)}">
@@ -618,15 +639,49 @@ function openNewGame(game, players = defaultPlayers()) {
       ${Array.from({ length: slots }, (_, i) => `
         <label class="field"><span>Spieler ${i + 1}${i >= 2 ? ' (optional)' : ''}</span>
           <input class="input" name="pl" value="${esc(players[i] || '')}" maxlength="20" autocapitalize="words"></label>`).join('')}
-      <p class="page-intro">Die Reihenfolge ist die Reihenfolge der Spalten auf dem Zettel.</p>
+      ${g.kind === 'phase' ? `
+      <div class="field"><span>Wer fängt an?</span>
+        <div class="g-starter-pick" id="g-starter-pick"></div>
+        <input type="hidden" name="starter" value="random"></div>` : ''}
+      <p class="page-intro">Die Reihenfolge ist die Reihenfolge der Spalten auf dem Zettel.${g.kind === 'phase' ? ' Danach wechselt der Start jede Runde reihum.' : ''}</p>
     </form>`, `
     <button class="btn btn-ghost" data-close>Abbrechen</button>
     <button class="btn" form="g-new-form" type="submit">${icon('dice')}Los geht's</button>`);
+  if (g.kind === 'phase') renderStarterPick();
 }
 
-function createSession(game, players) {
+/** Auswahl "Wer fängt an?" passend zu den eingetippten Namen */
+function renderStarterPick() {
+  const form = $('#g-new-form');
+  const box = $('#g-starter-pick');
+  if (!form || !box) return;
+  const names = [...form.querySelectorAll('[name=pl]')].map((i) => i.value.trim()).filter(Boolean);
+  const hidden = form.starter;
+  if (hidden.value !== 'random' && +hidden.value >= names.length) hidden.value = 'random';
+  box.innerHTML = [
+    ...names.map((n, i) => `<button type="button" class="g-pick${hidden.value === String(i) ? ' on' : ''}" data-action="g-pick-starter" data-v="${i}">${esc(n)}</button>`),
+    `<button type="button" class="g-pick${hidden.value === 'random' ? ' on' : ''}" data-action="g-pick-starter" data-v="random">${icon('dice')}Zufall</button>`,
+  ].join('');
+}
+document.addEventListener('input', (e) => { if (e.target.closest('#g-new-form') && e.target.name === 'pl') renderStarterPick(); });
+
+function openStarterSheet(s) {
+  const r = resultOf(s);
+  const n = r.rounds + 1;
+  const cur = starterFor(s, n);
+  openSheet(`Wer fängt Runde ${n} an?`, `
+    <div class="g-opts">
+      ${playersOf(s).map((p, i) => `<button class="btn${cur === i ? '' : ' btn-ghost'}" data-action="g-set-starter" data-i="${i}">${icon('play')}${esc(p)}</button>`).join('')}
+      <button class="btn btn-ghost" data-action="g-set-starter" data-i="random">${icon('dice')}Zufall</button>
+    </div>
+    <p class="page-intro">Danach geht es reihum weiter. Bereits gespielte Runden werden entsprechend markiert.</p>`);
+  sheet.dataset.session = s.id;
+}
+
+function createSession(game, players, starter = null) {
   const now = new Date().toISOString();
-  const s = { id: crypto.randomUUID(), game, players, finished_at: null, winner: null, created_at: now, updated_at: now };
+  const s = { id: crypto.randomUUID(), game, players, starter, finished_at: null, winner: null, created_at: now, updated_at: now };
+  if (starter != null) setTimeout(() => toast(`${players[starter]} fängt an!`), 350);
   saveSession(s);
   try { localStorage.setItem(PKEY, JSON.stringify(players)); } catch { /* egal */ }
   go(`#/games/${s.id}`);
@@ -647,6 +702,15 @@ function finish(s) {
   celebrateSession(saved);
 }
 
+/** Revanche: gleiche Leute, beim Kartenspiel fängt der Nächste an */
+function rematch(s) {
+  const players = playersOf(s);
+  const starter = GAMES[s.game].kind === 'phase'
+    ? (s.starter == null ? Math.floor(Math.random() * players.length) : (s.starter + 1) % players.length)
+    : null;
+  createSession(s.game, players, starter);
+}
+
 function celebrateSession(s) {
   if (!s) return;
   const g = GAMES[s.game];
@@ -662,7 +726,7 @@ function celebrateSession(s) {
       win: r.leaders.includes(i),
       sub: g.kind === 'phase' ? (r.states[i].finished ? 'alle Phasen' : `Phase ${r.states[i].current}`) : '',
     })),
-    rematch: () => createSession(s.game, players),
+    rematch: () => rematch(s),
   });
 }
 
@@ -674,8 +738,12 @@ document.addEventListener('submit', (e) => {
     if (!players.length) { toast('Mindestens einen Namen eintragen.'); return; }
     if (new Set(players.map((p) => p.toLowerCase())).size !== players.length) { toast('Jeder Name nur einmal, bitte.'); return; }
     if (form.dataset.game !== 'kniffel' && players.length < 2) { toast('Dafür braucht ihr mindestens zwei.'); return; }
+    let starter = null;
+    if (form.starter) {
+      starter = form.starter.value === 'random' ? Math.floor(Math.random() * players.length) : Math.min(+form.starter.value, players.length - 1);
+    }
     closeSheet();
-    createSession(form.dataset.game, players);
+    createSession(form.dataset.game, players, starter);
   } else if (form.id === 'g-round-form') {
     e.preventDefault();
     saveRound(form);
@@ -729,7 +797,22 @@ function handleAction(action, el) {
     }
     case 'g-finish': if (s) finish(s); return true;
     case 'g-reopen': if (s) { saveSession(s, { finished_at: null, winner: null }); rerender(); } return true;
-    case 'g-rematch': if (s) createSession(s.game, playersOf(s)); return true;
+    case 'g-rematch': if (s) rematch(s); return true;
+    case 'g-pick-starter': { const f = $('#g-new-form'); if (f) { f.starter.value = el.dataset.v; renderStarterPick(); } return true; }
+    case 'g-starter': if (s && !s.finished_at) openStarterSheet(s); return true;
+    case 'g-set-starter': {
+      if (!s) return true;
+      const len = playersOf(s).length;
+      const n = resultOf(s).rounds + 1;
+      const want = el.dataset.i === 'random' ? Math.floor(Math.random() * len) : +el.dataset.i;
+      // Startspieler von Runde 1 so wählen, dass Runde n bei "want" landet
+      saveSession(s, { starter: (((want - (n - 1)) % len) + len) % len });
+      closeSheet();
+      fx.haptic(10);
+      if (el.dataset.i === 'random') toast(`${playersOf(s)[want]} fängt an!`);
+      rerender();
+      return true;
+    }
     case 'g-delete':
       if (s && confirm(`${GAMES[s.game].name} vom ${fmtDate(s.created_at)} löschen?`)) {
         enqueue({ t: 'd', id: s.id });
@@ -761,7 +844,7 @@ function card() {
 db.registerDemo(() => {
   const t = (h) => new Date(Date.now() - h * 3600000).toISOString();
   const k = { id: 'd-g1', game: 'kniffel', players: ['Robin', 'Fabienne'], created_at: t(28), updated_at: t(27), finished_at: t(27), winner: 'Fabienne' };
-  const p = { id: 'd-g2', game: 'phase10', players: ['Robin', 'Fabienne'], created_at: t(1), updated_at: t(0.2), finished_at: null, winner: null };
+  const p = { id: 'd-g2', game: 'phase10', players: ['Robin', 'Fabienne'], starter: 1, created_at: t(1), updated_at: t(0.2), finished_at: null, winner: null };
   const ke = [
     [3, 8, 9, 16, 20, 18, 22, 0, 25, 30, 40, 0, 21],
     [2, 6, 12, 12, 25, 24, 26, 19, 25, 30, 0, 50, 23],

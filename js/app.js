@@ -11,6 +11,7 @@ import {
   sheet, openSheet, closeSheet, withBusy, factsHtml,
 } from './core/ui.js';
 import { modules, findModule } from './modules/index.js';
+import { stagger } from './core/motion.js';
 import {
   THEMES, MODES, getSettings, applyTheme, updateSettings, setRemoteSaver, adoptRemote,
 } from './core/theme.js';
@@ -29,17 +30,23 @@ let userName = '';
 
 function greeting() {
   const h = new Date().getHours();
-  const part = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
+  const part = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : h < 23 ? 'Guten Abend' : 'Gute Nacht';
   return userName ? `${part}, ${userName.charAt(0).toUpperCase()}${userName.slice(1)}` : part;
 }
+
+const isNight = () => { const h = new Date().getHours(); return h < 6 || h >= 19; };
 
 function renderHome() {
   $('#view').innerHTML = `
     <section class="home">
-      <p class="home-hello">${esc(greeting())}</p>
+      <header class="home-hero">
+        <span class="home-orb ${isNight() ? 'moon' : 'sun'}" aria-hidden="true"></span>
+        <p class="home-date">${esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+        <h2 class="home-hello">${esc(greeting())}</h2>
+      </header>
       <div class="tiles">
         ${modules.map((m) => `
-          <a class="tile${m.href ? ' tile-link' : ''}" href="${m.href ? esc(m.href) : `#/${m.id}`}"${m.href ? ' target="_blank" rel="noopener"' : ''}>
+          <a class="tile tilt${m.href ? ' tile-link' : ''}" href="${m.href ? esc(m.href) : `#/${m.id}`}"${m.href ? ' target="_blank" rel="noopener"' : ''}>
             <div class="tile-head">
               <span class="tile-icon">${icon(m.icon)}</span>
               <span class="tile-name">${esc(m.name)}<small>${esc(m.description)}</small></span>
@@ -88,7 +95,15 @@ function animateView(dir) {
   v.classList.add(`nav-${dir}`);
 }
 
-function render({ dir } = {}) {
+let firstRender = true;
+function render(opts = {}) {
+  const animate = firstRender || (opts.dir && opts.dir !== 'pop');
+  firstRender = false;
+  renderPage(opts);
+  if (animate) stagger($('#view'));
+}
+
+function renderPage({ dir } = {}) {
   animateView(dir);
   const { module, sub } = parseRoute();
   const m = findModule(module);
@@ -133,6 +148,11 @@ function render({ dir } = {}) {
     tabbar.hidden = false;
     document.body.classList.add('has-tabs');
     tabbar.style.gridTemplateColumns = `repeat(${m.tabs.length}, 1fr)`;
+    // Gleitende Markierung unter dem aktiven Tab
+    const active = m.tabs.findIndex((t) => t.id === currentSub);
+    tabbar.style.setProperty('--n', m.tabs.length);
+    tabbar.style.setProperty('--i', Math.max(0, active));
+    tabbar.classList.toggle('no-active', active < 0);
     tabbar.innerHTML = m.tabs.map((t) => `
       <a href="#/${m.id}/${t.id}" ${t.id === currentSub ? 'aria-current="page"' : ''}>${icon(t.icon)}<span>${esc(t.label)}</span></a>`).join('');
   } else {

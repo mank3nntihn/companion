@@ -17,6 +17,7 @@ const SHELL = [
   './js/core/theme.js',
   './js/core/time.js',
   './js/core/ui.js',
+  './js/core/motion.js',
   './js/modules/index.js',
   './js/modules/travel/index.js',
   './js/modules/travel/extras.js',

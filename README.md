@@ -31,6 +31,7 @@ Spielezettel für **Phase 10**, **Phase 10 Flip**, **Kniffel** und **Qwixx**.
 - **Phase 10 / Flip**: Runde eintragen mit „Phase geschafft“ und Restpunkten (Schnellknöpfe für die Kartenwerte, „Raus (0)“). Jeder sieht seine aktuelle Phase mit Beschreibung. Gewinner: zuerst alle 10 Phasen, dann die wenigsten Punkte.
 - **Kniffel**: Feld antippen, Wert wählen oder streichen. Bonus ab 63 automatisch, Extra-Kniffel optional.
 - **Qwixx**: Zettel pro Spieler zum Ankreuzen, Regeln (links nach rechts, letzte Zahl ab 5 Kreuzen, geschlossene Reihen, Fehlwürfe) sind eingebaut.
+- **Phase 10 / Flip – wer fängt an**: beim Anlegen wählen (oder Zufall), danach reihum. Oben steht groß, wer die nächste Runde beginnt, in der Tabelle ist die Startzelle jeder Runde markiert. Antippen zum Ändern. Bei Revanche fängt der Nächste an.
 - **Statistik**: Siege gesamt und pro Spiel, Rekorde.
 
 ### Histamin
